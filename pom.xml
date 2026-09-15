@@ -26,7 +26,7 @@
     <project.info.reports.plugin.version>3.9.0</project.info.reports.plugin.version>
     <site.plugin.version>4.0.0-M16</site.plugin.version>
     <sonar.plugin.version>5.1.0.4751</sonar.plugin.version>
-    <surefire.plugin.version>3.5.5</surefire.plugin.version>
+    <surefire.plugin.version>3.6.0</surefire.plugin.version>
     <spotbugs.plugin.version>4.9.3.0</spotbugs.plugin.version>
     <wagon.ssh.version>3.5.3</wagon.ssh.version>
 
