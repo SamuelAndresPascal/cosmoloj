@@ -41,9 +41,13 @@ deploy:
   stage: deploy
   script:
     - mvn $MAVEN_CLI_OPTS deploy
+    ## display last artifact date
+    ## --silent to disable curl processing output
+    ## --insecure to disable self-signed certificate verification
+    - curl --silent --insecure https://maven.cosmoloj.com/com/cosmoloj/cosmoloj/maven-metadata.xml
   environment:
     name: maven
-    url: http://cosmoloj.com/maven-deploy/com/cosmoloj/cosmoloj/maven-metadata.xml
+    url: https://manven.cosmoloj.com/com/cosmoloj/cosmoloj/maven-metadata.xml
   artifacts:
     expire_in: 2 days
 
@@ -66,8 +70,11 @@ site:
   script:
     - mvn $MAVEN_CLI_OPTS clean install
     - mvn $MAVEN_CLI_OPTS site-deploy
-    - curl --silent http://cosmoloj.com/maven-site/cosmoloj/ | grep publishDate
-    - curl --silent http://cosmoloj.com/maven-site/cosmoloj/apidocs/index.html | grep Generated
+    ## display last site and javadoc deployment date
+    ## --silent to disable curl processing output
+    ## --insecure to disable self-signed certificate verification
+    - curl --silent --insecure https://site.cosmoloj.com/cosmoloj/ | grep publishDate
+    - curl --silent --insecure https://site.cosmoloj.com/cosmoloj/apidocs/index.html | grep Generated
   artifacts:
     expire_in: 2 days
   environment:
