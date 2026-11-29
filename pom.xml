@@ -102,6 +102,7 @@
     <module>language-common</module>
     <module>language-json</module>
     <module>processor-bibliography</module>
+    <module>processor-dao</module>
     <module>bibliography-cosmoloj</module>
     <module>math-tabular</module>
     <module>language-wkt-geom</module>
@@ -209,6 +210,11 @@
       <dependency>
         <groupId>${project.groupId}</groupId>
         <artifactId>processor-bibliography</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>processor-dao</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
