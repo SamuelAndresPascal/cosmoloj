@@ -7,7 +7,7 @@ package com.cosmoloj.format.dbf.v3;
 public final class DbfUtil {
 
     private DbfUtil() {
-    };
+    }
 
     public static final short BASE_YEAR = 1900;
 
