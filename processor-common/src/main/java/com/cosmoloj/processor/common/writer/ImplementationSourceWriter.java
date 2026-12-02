@@ -16,10 +16,10 @@ public abstract class ImplementationSourceWriter extends AbstractJavaWriter impl
 
     private final Generics generics;
     private final ProcessingEnvironment procEnv;
-    private static final String PREFIX = "Bean";
+    private final String classPrefix;
     private final TypeElement type;
-    private static final String SOURCE_PACKAGE = "api";
-    private static final String TARGET_PACKAGE = "bean";
+    private final String sourcePackage;
+    private final String targetPackage;
     private final StringBuilder builder;
     private final boolean nested;
 
@@ -31,15 +31,22 @@ public abstract class ImplementationSourceWriter extends AbstractJavaWriter impl
         this.type = elt;
         this.builder = fw.builder;
         this.nested = true;
+        this.sourcePackage = fw.sourcePackage;
+        this.targetPackage = fw.targetPackage;
+        this.classPrefix = fw.classPrefix;
     }
 
-    protected ImplementationSourceWriter(final ProcessingEnvironment procEnv, final TypeElement type) {
+    protected ImplementationSourceWriter(final ProcessingEnvironment procEnv, final TypeElement type,
+            final String sourcePackage, final String targetPackage, final String classPrefix) {
         super(procEnv, null);
         this.generics = Generics.of(type, procEnv);
         this.procEnv = procEnv;
         this.type = type;
         this.builder = new StringBuilder();
         this.nested = false;
+        this.sourcePackage = sourcePackage;
+        this.targetPackage = targetPackage;
+        this.classPrefix = classPrefix;
     }
 
     protected boolean isNested() {
@@ -51,7 +58,7 @@ public abstract class ImplementationSourceWriter extends AbstractJavaWriter impl
 
         if (!nested) {
             final String[] pack = ProcessorUtil.replacePackage(
-                    ProcessorUtil.packages(procEnv, type), SOURCE_PACKAGE, TARGET_PACKAGE);
+                    ProcessorUtil.packages(procEnv, type), this.sourcePackage, this.targetPackage);
             if (pack.length > 0) {
                 printPackage(pack);
                 ln(2);
@@ -74,7 +81,7 @@ public abstract class ImplementationSourceWriter extends AbstractJavaWriter impl
     }
 
     protected String typeName() {
-        return PREFIX + type.getSimpleName().toString();
+        return this.classPrefix + this.type.getSimpleName().toString();
     }
 
     protected abstract void printType();
@@ -82,7 +89,8 @@ public abstract class ImplementationSourceWriter extends AbstractJavaWriter impl
     @Override
     protected String filePath() {
         return String.join(".",
-                ProcessorUtil.replacePackage(ProcessorUtil.packages(procEnv, type), SOURCE_PACKAGE, TARGET_PACKAGE))
+                ProcessorUtil.replacePackage(
+                        ProcessorUtil.packages(this.procEnv, this.type), this.sourcePackage, this.targetPackage))
                 + "." + typeName();
     }
 

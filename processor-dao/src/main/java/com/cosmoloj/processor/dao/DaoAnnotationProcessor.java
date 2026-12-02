@@ -20,7 +20,7 @@ import org.slf4j.LoggerFactory;
  * @author Samuel Andrés
  */
 @SupportedAnnotationTypes("com.cosmoloj.processor.dao.annotation.Dao")
-@SupportedSourceVersion(SourceVersion.RELEASE_26)
+@SupportedSourceVersion(SourceVersion.RELEASE_27)
 public class DaoAnnotationProcessor extends AbstractProcessor {
 
     private static final Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());

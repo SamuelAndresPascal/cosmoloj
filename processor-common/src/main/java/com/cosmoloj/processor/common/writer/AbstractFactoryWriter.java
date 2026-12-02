@@ -16,8 +16,8 @@ import org.slf4j.LoggerFactory;
  */
 public abstract class AbstractFactoryWriter extends AbstractJavaWriter {
 
-    protected static final String SOURCE_API_PACKAGE = "api";
-    protected static final String TARGET_BEAN_PACKAGE = "bean";
+    private final String sourcePackage;
+    private final String targetPackage;
 
     private static final Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
@@ -30,10 +30,12 @@ public abstract class AbstractFactoryWriter extends AbstractJavaWriter {
     private StringBuilder currentBuilder;
 
     protected AbstractFactoryWriter(final ProcessingEnvironment procEnv, final RoundEnvironment roundEnv,
-            final String factoryName) {
+            final String factoryName, final String sourcePackage, final String targetPackage) {
         super(procEnv, roundEnv);
         this.factoryName = Objects.requireNonNull(factoryName);
         this.currentBuilder = body;
+        this.sourcePackage = sourcePackage;
+        this.targetPackage = targetPackage;
     }
 
     protected final String factoryName() {
@@ -53,14 +55,14 @@ public abstract class AbstractFactoryWriter extends AbstractJavaWriter {
     }
 
     protected final String[] apiPackage() {
-        return apiPackage;
+        return this.apiPackage;
     }
 
     protected final String[] implPackage() {
-        if (apiPackage.length > 0) {
-            return ProcessorUtil.replaceAndCutPackage(apiPackage, SOURCE_API_PACKAGE, TARGET_BEAN_PACKAGE);
+        if (this.apiPackage.length > 0) {
+            return ProcessorUtil.replaceAndCutPackage(this.apiPackage, this.sourcePackage, this.targetPackage);
         }
-        return apiPackage;
+        return this.apiPackage;
     }
 
     @Override
