@@ -12,7 +12,7 @@
 
     <checkstyle.plugin.version>3.6.0</checkstyle.plugin.version>
     <checkstyle.location>checkstyle.xml</checkstyle.location>
-    <checkstyle.version>14.4.0</checkstyle.version>
+    <checkstyle.version>14.5.0</checkstyle.version>
     <compiler.plugin.version>3.15.0</compiler.plugin.version>
     <compiler.plugin.release>27</compiler.plugin.release>
     <processor.plugin.version>5.2</processor.plugin.version>
