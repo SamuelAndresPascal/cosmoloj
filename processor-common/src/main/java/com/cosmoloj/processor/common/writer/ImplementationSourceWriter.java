@@ -36,6 +36,18 @@ public abstract class ImplementationSourceWriter extends AbstractJavaWriter impl
         this.classPrefix = fw.classPrefix;
     }
 
+    protected final String sourcePkg() {
+        return this.sourcePackage;
+    }
+
+    protected final String targetPkg() {
+        return this.targetPackage;
+    }
+
+    protected final String classPrefix() {
+        return this.classPrefix;
+    }
+
     protected ImplementationSourceWriter(final ProcessingEnvironment procEnv, final TypeElement type,
             final String sourcePackage, final String targetPackage, final String classPrefix) {
         super(procEnv, null);

@@ -38,6 +38,14 @@ public abstract class AbstractFactoryWriter extends AbstractJavaWriter {
         this.targetPackage = targetPackage;
     }
 
+    protected String sourcePackage() {
+        return this.sourcePackage;
+    }
+
+    protected String targetPackage() {
+        return this.targetPackage;
+    }
+
     protected final String factoryName() {
         return factoryName;
     }
