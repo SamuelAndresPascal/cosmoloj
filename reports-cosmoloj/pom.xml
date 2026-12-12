@@ -34,10 +34,6 @@
     </dependency>
     <dependency>
       <groupId>${project.groupId}</groupId>
-      <artifactId>processor-dao</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>${project.groupId}</groupId>
       <artifactId>language-api</artifactId>
     </dependency>
     <dependency>
@@ -51,6 +47,10 @@
     <dependency>
       <groupId>${project.groupId}</groupId>
       <artifactId>processor-bibliography</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>${project.groupId}</groupId>
+      <artifactId>processor-dao</artifactId>
     </dependency>
     <dependency>
       <groupId>${project.groupId}</groupId>
