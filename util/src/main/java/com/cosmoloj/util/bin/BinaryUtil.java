@@ -254,6 +254,7 @@ public final class BinaryUtil {
         return ByteBuffer.allocate(capacity).order(order).clear();
     }
 
+    @Deprecated(since = "Memory API")
     public static ByteBuffer read(final ReadableByteChannel channel, final int capacity, final ByteOrder order)
             throws IOException {
         final ByteBuffer buffer = allocate(capacity, order);

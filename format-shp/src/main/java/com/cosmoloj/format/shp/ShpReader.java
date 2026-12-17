@@ -6,8 +6,8 @@ import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.channels.FileChannel;
 import java.nio.channels.ReadableByteChannel;
-import java.nio.channels.SeekableByteChannel;
 import java.util.Arrays;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,13 +21,13 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
 
     private static final Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
-    private final ReadableByteChannel channel;
+    private final FileChannel channel;
     private int position;
     private final ShpHeader header;
     private final int length;
     private final RecordFactory<R> recordFactory;
 
-    public ShpReader(final SeekableByteChannel channel, final RecordFactory<R> factory)
+    public ShpReader(final FileChannel channel, final RecordFactory<R> factory)
             throws IOException {
         this.channel = channel;
         this.header = new ShpHeaderReader(channel).read();
