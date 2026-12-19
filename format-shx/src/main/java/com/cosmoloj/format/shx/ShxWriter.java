@@ -21,13 +21,13 @@ public class ShxWriter implements EntryStreamWriter<ShxRecord> {
 
     private final ShpHeader header;
     private final FileChannel channel;
-    private int position;
+    private long position;
 
     public ShxWriter(final FileChannel channel, final ShpHeader header) throws IOException {
         this.channel = channel;
         this.header = header;
         new ShpHeaderWriter(channel).write(header);
-        position = ShpHeader.HEADER_LENGTH;
+        position = ShpHeader.HEADER_LAYOUT.byteSize();
     }
 
     @Override

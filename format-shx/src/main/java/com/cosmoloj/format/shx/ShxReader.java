@@ -21,14 +21,14 @@ public class ShxReader implements EntryStreamReader<ShxRecord> {
 
     private final ShpHeader header;
     private final FileChannel channel;
-    private int position;
+    private long position;
     private final int length;
 
     public ShxReader(final FileChannel channel) throws IOException {
         this.channel = channel;
         this.header = new ShpHeaderReader(channel).read();
         this.length = header.length() * 2;
-        this.position = ShpHeader.HEADER_LENGTH;
+        this.position = ShpHeader.HEADER_LAYOUT.byteSize();
         this.channel.position(position);
     }
 

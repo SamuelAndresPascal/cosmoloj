@@ -22,7 +22,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
     private static final Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
     private final FileChannel channel;
-    private int position;
+    private long position;
     private final ShpHeader header;
     private final int length;
     private final RecordFactory<R> recordFactory;
@@ -33,7 +33,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
         this.header = new ShpHeaderReader(channel).read();
         this.length = header.length() * 2;
         this.recordFactory = factory;
-        this.position = ShpHeader.HEADER_LENGTH;
+        this.position = ShpHeader.HEADER_LAYOUT.byteSize();
     }
 
     public ShpHeader getHeader() {

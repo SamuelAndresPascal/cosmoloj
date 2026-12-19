@@ -1,5 +1,10 @@
 package com.cosmoloj.format.shp;
 
+import java.lang.foreign.MemoryLayout;
+import java.lang.foreign.ValueLayout;
+import java.lang.invoke.VarHandle;
+import java.nio.ByteOrder;
+
 /**
  * <div class="fr">
  * En-tête de fichier de forme ESRI (.shp).
@@ -87,14 +92,66 @@ public record ShpHeader(
      */
     double mMax) {
 
-    /**
-     * <div class="fr">Longueur d'une en-tête.</div>
-     */
-    public static final int HEADER_LENGTH = 100;
-
     public double[][] toBbox() {
         return new double[][] {
             {xMin, yMin, zMin, mMin},
             {xMax, yMax, zMax, mMax}};
     }
+
+    public static final int MAGIC_CODE = 9994;
+    public static final int FILE_VERSION = 1000;
+
+    public static final MemoryLayout HEADER_LAYOUT = MemoryLayout.structLayout(
+        ValueLayout.JAVA_INT.withOrder(ByteOrder.BIG_ENDIAN).withName("code"),
+        ValueLayout.JAVA_INT.withOrder(ByteOrder.BIG_ENDIAN).withName("unused0"),
+        ValueLayout.JAVA_INT.withOrder(ByteOrder.BIG_ENDIAN).withName("unused1"),
+        ValueLayout.JAVA_INT.withOrder(ByteOrder.BIG_ENDIAN).withName("unused2"),
+        ValueLayout.JAVA_INT.withOrder(ByteOrder.BIG_ENDIAN).withName("unused3"),
+        ValueLayout.JAVA_INT.withOrder(ByteOrder.BIG_ENDIAN).withName("unused4"),
+        ValueLayout.JAVA_INT.withOrder(ByteOrder.BIG_ENDIAN).withName("length"),
+        ValueLayout.JAVA_INT.withName("fileNumber"),
+        ValueLayout.JAVA_INT.withName("shape"),
+        //MemoryLayout.paddingLayout(Integer.BYTES),
+        ValueLayout.JAVA_DOUBLE_UNALIGNED.withName("xMin"),
+        ValueLayout.JAVA_DOUBLE_UNALIGNED.withName("yMin"),
+        ValueLayout.JAVA_DOUBLE_UNALIGNED.withName("xMax"),
+        ValueLayout.JAVA_DOUBLE_UNALIGNED.withName("yMax"),
+        ValueLayout.JAVA_DOUBLE_UNALIGNED.withName("zMin"),
+        ValueLayout.JAVA_DOUBLE_UNALIGNED.withName("zMax"),
+        ValueLayout.JAVA_DOUBLE_UNALIGNED.withName("mMin"),
+        ValueLayout.JAVA_DOUBLE_UNALIGNED.withName("mMax")
+    ).withName("header");
+
+    public static final VarHandle CODE_VH = HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("code"))
+            .withInvokeExactBehavior();
+    public static final VarHandle[] UNUSED_VH = new VarHandle[]{
+        HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("unused0")).withInvokeExactBehavior(),
+        HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("unused1")).withInvokeExactBehavior(),
+        HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("unused2")).withInvokeExactBehavior(),
+        HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("unused3")).withInvokeExactBehavior(),
+        HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("unused4")).withInvokeExactBehavior()
+    };
+    public static final VarHandle LENGTH_VH = HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("length"))
+            .withInvokeExactBehavior();
+    public static final VarHandle FILE_VERSION_VH = HEADER_LAYOUT
+            .varHandle(MemoryLayout.PathElement.groupElement("fileNumber"))
+            .withInvokeExactBehavior();
+    public static final VarHandle SHAPE_VH = HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("shape"))
+            .withInvokeExactBehavior();
+    public static final VarHandle X_MIN_VH = HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("xMin"))
+            .withInvokeExactBehavior();
+    public static final VarHandle Y_MIN_VH = HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("yMin"))
+            .withInvokeExactBehavior();
+    public static final VarHandle X_MAX_VH = HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("xMax"))
+            .withInvokeExactBehavior();
+    public static final VarHandle Y_MAX_VH = HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("yMax"))
+            .withInvokeExactBehavior();
+    public static final VarHandle Z_MIN_VH = HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("zMin"))
+            .withInvokeExactBehavior();
+    public static final VarHandle Z_MAX_VH = HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("zMax"))
+            .withInvokeExactBehavior();
+    public static final VarHandle M_MIN_VH = HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("mMin"))
+            .withInvokeExactBehavior();
+    public static final VarHandle M_MAX_VH = HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("mMax"))
+            .withInvokeExactBehavior();
 }
