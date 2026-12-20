@@ -16,6 +16,7 @@ import org.slf4j.LoggerFactory;
 public class ShpHeaderReader {
 
     private static final Logger LOG = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
+    private static final long INITIAL_POSITION = 0L;
 
     private final FileChannel channel;
 
@@ -31,7 +32,7 @@ public class ShpHeaderReader {
 
             final MemorySegment memorySegment = channel.map(
                     FileChannel.MapMode.READ_ONLY,
-                    0L,
+                    INITIAL_POSITION,
                     ShpHeader.HEADER_LAYOUT.byteSize(),
                     arena);
 
@@ -64,7 +65,6 @@ public class ShpHeaderReader {
                 throw new IllegalStateException("file version must be 1000");
             }
 
-            channel.position(ShpHeader.HEADER_LAYOUT.byteSize());
             return new ShpHeader(length,
                     (int) ShpHeader.SHAPE_VH.get(memorySegment, 0L),
                     (double) ShpHeader.X_MIN_VH.get(memorySegment, 0L),

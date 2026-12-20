@@ -26,14 +26,11 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
     private final FileChannel channel;
     private long position;
     private final ShpHeader header;
-    private final int length;
     private final RecordFactory<R> recordFactory;
 
-    public ShpReader(final FileChannel channel, final RecordFactory<R> factory)
-            throws IOException {
+    public ShpReader(final FileChannel channel, final RecordFactory<R> factory) throws IOException {
         this.channel = channel;
         this.header = new ShpHeaderReader(channel).read();
-        this.length = header.length() * 2;
         this.recordFactory = factory;
         this.position = ShpHeader.HEADER_LAYOUT.byteSize();
     }
@@ -44,7 +41,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
 
     @Override
     public boolean hasNext() {
-        return position < length;
+        return position < this.header.length() * 2;
     }
 
     public static final class Layouts {
@@ -90,7 +87,6 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
         LOG.debug("header record: {} (number); {} (length); {} (shape type)", recordNumber, recordLength, shapeType);
 
         position += Layouts.RECORD_LAYOUT.byteSize();
-        channel.position(position);
 
         // lecture de la bbox
         final double[] bbox = readBbox(arena, shapeType);
@@ -332,7 +328,6 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
                 nbParts);
         position += Integer.BYTES * 2;
         position += Integer.BYTES * nbParts;
-        channel.position(position);
         return parameters;
     }
 
@@ -398,7 +393,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
 
         final MemorySegment dataSegment = channel.map(
                 FileChannel.MapMode.READ_ONLY,
-                position + Integer.BYTES * 2,
+                position,
                 Integer.BYTES * nbParts * 2,
                 arena);
 
