@@ -1,6 +1,5 @@
 package com.cosmoloj.format.shp;
 
-import com.cosmoloj.util.bin.BinaryUtil;
 import com.cosmoloj.util.io.EntryStreamReader;
 import java.io.IOException;
 import java.lang.foreign.Arena;
@@ -9,10 +8,8 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
-import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.channels.FileChannel;
-import java.nio.channels.ReadableByteChannel;
 import java.util.Arrays;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -99,7 +96,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
         final double[] bbox = readBbox(arena, shapeType);
 
         final int[] parameters = recomputeNbPoints(arena, shapeType);
-        final long p = position;
+
         final Object geometry = switch (shapeType) {
             case ShapeType.NULL_SHAPE -> null;
             case ShapeType.POINT, ShapeType.POINT_M, ShapeType.POINT_Z -> readPoint(arena);
@@ -122,21 +119,6 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
         final int[] partTypes = shapeType == ShapeType.MULTI_PATCH
                 ? Arrays.copyOfRange(parameters, ((parameters.length - 2) / 2) + 2, parameters.length) : new int[0];
 
-        /*
-        On met à jour la position du prochain enregistrement avec la taille des données lues, convertie de nombre de
-        mots 16 bits à nombre de mots à 8 bits.
-
-        La taille de l'enregistrement inclut la taille de l'emplacement du type de géométrie. Mais la position
-        du channel a déjà été incrémentée de cette taille de l'emplacement du type de géométrie. Il faut donc ajuster la
-        position en conséquence.
-        */
-        final long diff = recordLength * 2
-                - Layouts.RECORD_LAYOUT.select(MemoryLayout.PathElement.groupElement("shapeType")).byteSize()
-                - bbox.length * Double.BYTES
-                - parameters.length * Integer.BYTES
-                + p;
-        position = diff;
-
         // lecture de la géométrie et création de l'enregistrement
         return this.recordFactory.get(recordNumber, recordLength, shapeType, bbox, geometry, measureRange, measure,
                 zRange, z, partTypes);
@@ -147,10 +129,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
     // calcul du nombre de points
     //==================================================================================================================
 
-    private int[] recomputeNbPoints(
-            final Arena arena,
-            final int shapeType)
-            throws IOException {
+    private int[] recomputeNbPoints(final Arena arena, final int shapeType) throws IOException {
         return switch (shapeType) {
             case ShapeType.NULL_SHAPE, ShapeType.POINT -> new int[0];
             case ShapeType.POLY_LINE, ShapeType.POLYGON -> readPolyLineParameters(arena);
@@ -247,8 +226,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
     // valeurs de la composante en z
     //==================================================================================================================
 
-    private double[] readZ(final Arena arena, final int shapeType, final int nbPoints)
-            throws IOException {
+    private double[] readZ(final Arena arena, final int shapeType, final int nbPoints) throws IOException {
         return switch (shapeType) {
             case ShapeType.NULL_SHAPE,
                     ShapeType.POINT,
@@ -272,10 +250,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
     // BBox d'enregistrement
     //==================================================================================================================
 
-    private double[] readBbox(
-            final Arena arena,
-            final int shapeType)
-            throws IOException {
+    private double[] readBbox(final Arena arena, final int shapeType) throws IOException {
         return switch (shapeType) {
             case ShapeType.NULL_SHAPE -> new double[0];
             case ShapeType.POINT -> new double[0];
@@ -305,14 +280,13 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
      * anneaux intérieurs dans le sens contraire. De même, les suites de point définissant les anneaux doivent
      * explicitement finir par le même vertex que leur vertex de départ.</div>
      *
-     * @param channel
+     * @param arena
      * @param parameters
      * @return <span class="fr">tableau de trois dimensions contentant, dans l'ordre des indices, 1) les anneaux du
      * polygone 2) les points de chaque anneau 3) les coordonnées x et y de chaque point</span>
      * @throws IOException
      */
-    private double[][][] readPolygon(final Arena arena, final int[] parameters)
-            throws IOException {
+    private double[][][] readPolygon(final Arena arena, final int[] parameters) throws IOException {
         return readPolyLine(arena, parameters);
     }
 
@@ -325,13 +299,11 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
      * </ol>
      * </div>
      *
-     * @param channel
+     * @param arena
      * @return
      * @throws IOException
      */
-    private int[] readPolyLineParameters(
-            final Arena arena)
-            throws IOException {
+    private int[] readPolyLineParameters(final Arena arena) throws IOException {
 
         final MemorySegment headerSegment = channel.map(
                 FileChannel.MapMode.READ_ONLY,
@@ -367,14 +339,13 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
     /**
      * <div class="fr">Lecture d'une polyLigne.</div>
      *
-     * @param channel
+     * @param arena
      * @param parameters
      * @return <span class="fr">tableau de trois dimensions contentant, dans l'ordre des indices, 1) les lignes de la
      * polyligne 2) les points de chaque ligne 3) les coordonnées x et y de chaque point</span>
      * @throws IOException
      */
-    private double[][][] readPolyLine(final Arena arena, final int[] parameters)
-            throws IOException {
+    private double[][][] readPolyLine(final Arena arena, final int[] parameters) throws IOException {
 
         final int nbParts = parameters[0];
         final int nbPoints = parameters[1];
@@ -404,12 +375,11 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
      * </ol>
      * </div>
      *
-     * @param channel
+     * @param arena
      * @return
      * @throws IOException
      */
-    private int[] readMultiPatchParameters(
-            final Arena arena) throws IOException {
+    private int[] readMultiPatchParameters(final Arena arena) throws IOException {
 
         final MemorySegment headerSegment = channel.map(
                 FileChannel.MapMode.READ_ONLY,
@@ -445,14 +415,13 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
     /**
      * <div class="fr">Lecture d'un multipatch.</div>
      *
-     * @param channel
+     * @param arena
      * @param parameters
      * @return <span class="fr">tableau de trois dimensions contentant, dans l'ordre des indices, 1) les parties du
      * multipatch 2) les points de chaque partie 3) les coordonnées x et y de chaque point</span>
      * @throws IOException
      */
-    private double[][][] readMultiPatch(final Arena arena, final int[] parameters)
-            throws IOException {
+    private double[][][] readMultiPatch(final Arena arena, final int[] parameters) throws IOException {
 
         final int nbParts = parameters[0];
         final int nbPoints = parameters[1];
@@ -476,13 +445,11 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
     /**
      * <div class="fr">Lecture de l'unique paramètre des multipoints : le nombre de points.</div>
      *
-     * @param channel
+     * @param arena
      * @return
      * @throws IOException
      */
-    private int[] readMultiPointParamter(
-            final Arena arena)
-            throws IOException {
+    private int[] readMultiPointParamter(final Arena arena) throws IOException {
 
         final MemorySegment memorySegment = channel.map(
                 FileChannel.MapMode.READ_ONLY,
@@ -498,7 +465,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
     /**
      * <div class="fr">Lecture d'un multipoint.</div>
      *
-     * @param channel
+     * @param arena
      * @param nbPoints
      * @return <span class="fr">tableau de deux dimensions contentant, dans l'ordre des indices,
      * 1) les points du multipoint 2) les coordonnées x et y de chaque point</span>
@@ -511,7 +478,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
     /**
      * <div class="fr">Lecture des coordonnées d'une série de points.</div>
      *
-     * @param channel
+     * @param arena
      * @param nbPoints <span class="fr">nombre de points à lire</span>
      * @param dim <span class="fr">dimension des points</span>
      * @return <span class="fr">coordonnées d'une série de point dans un tableau à deux indices dont le premier
@@ -530,7 +497,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
     /**
      * <div class="fr">Lecture d'un point.</div>
      *
-     * @param channel
+     * @param arena
      * @return <span class="fr">tableau d'une dimension de longueur 2 contenant les coordonnées x et y du point</span>
      * @throws IOException
      */
@@ -541,35 +508,12 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
     /**
      * <div class="fr">Lecture d'un tableau de doubles.</div>
      *
-     * @param channel
-     * @param length <span class="fr">longueur du tableau à lire</span>
-     * @return
-     * @throws IOException
-     */
-    @Deprecated
-    private static double[] readArray(final ReadableByteChannel channel, final int length) throws IOException {
-
-        final ByteBuffer buffer = BinaryUtil.read(channel, Double.BYTES * length, ByteOrder.LITTLE_ENDIAN);
-
-        final double[] result = new double[length];
-        for (int i = 0; i < length; i++) {
-            result[i] = buffer.getDouble();
-        }
-        return result;
-    }
-
-    /**
-     * <div class="fr">Lecture d'un tableau de doubles.</div>
-     *
-     * @param channel
+     * @param arena
      * @param l <span class="fr">longueur du tableau à lire</span>
      * @return
      * @throws IOException
      */
-    private double[] readArray(
-            final Arena arena,
-            final int l) throws IOException {
-
+    private double[] readArray(final Arena arena, final int l) throws IOException {
 
         final MemorySegment memorySegment = channel.map(
                 FileChannel.MapMode.READ_ONLY,
