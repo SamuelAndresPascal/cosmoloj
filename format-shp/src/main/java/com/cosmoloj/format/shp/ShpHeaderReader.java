@@ -26,7 +26,6 @@ public class ShpHeaderReader {
     public ShpHeader read() throws IOException {
 
         LOG.debug("header reading");
-        channel.position(0);
 
         try (Arena arena = Arena.ofConfined()) {
 
@@ -64,7 +63,7 @@ public class ShpHeaderReader {
                 throw new IllegalStateException("file version must be 1000");
             }
 
-            channel.position(Integer.BYTES * 9 + Double.BYTES * 8);
+            channel.position(ShpHeader.HEADER_LAYOUT.byteSize());
             return new ShpHeader(length,
                     (int) ShpHeader.SHAPE_VH.get(memorySegment, 0L),
                     (double) ShpHeader.X_MIN_VH.get(memorySegment, 0L),
