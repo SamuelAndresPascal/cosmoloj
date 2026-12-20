@@ -96,12 +96,9 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
         channel.position(position);
 
         // lecture de la bbox
-        final double[] bbox = readBbox(channel, position, arena, shapeType);
-        position += bbox.length * Double.BYTES;
-        channel.position(position);
+        final double[] bbox = readBbox(arena, shapeType);
 
-        final int[] parameters = recomputeNbPoints(channel, position, arena, shapeType);
-        position += parameters.length * Integer.BYTES;
+        final int[] parameters = recomputeNbPoints(arena, shapeType);
         channel.position(position);
 
         final Object geometry = switch (shapeType) {
@@ -149,26 +146,24 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
     // calcul du nombre de points
     //==================================================================================================================
 
-    private static int[] recomputeNbPoints(
-            final FileChannel channel,
-            final long position,
+    private int[] recomputeNbPoints(
             final Arena arena,
             final int shapeType)
             throws IOException {
         return switch (shapeType) {
             case ShapeType.NULL_SHAPE, ShapeType.POINT -> new int[0];
-            case ShapeType.POLY_LINE, ShapeType.POLYGON -> readPolyLineParameters(channel, position, arena);
-            case ShapeType.MULTI_POINT -> readMultiPointParamter(channel, position, arena);
+            case ShapeType.POLY_LINE, ShapeType.POLYGON -> readPolyLineParameters(arena);
+            case ShapeType.MULTI_POINT -> readMultiPointParamter(arena);
 
             case ShapeType.POINT_Z -> new int[0];
-            case ShapeType.POLY_LINE_Z, ShapeType.POLYGON_Z -> readPolyLineParameters(channel, position, arena);
-            case ShapeType.MULTI_POINT_Z -> readMultiPointParamter(channel, position, arena);
+            case ShapeType.POLY_LINE_Z, ShapeType.POLYGON_Z -> readPolyLineParameters(arena);
+            case ShapeType.MULTI_POINT_Z -> readMultiPointParamter(arena);
 
             case ShapeType.POINT_M -> new int[0];
-            case ShapeType.POLY_LINE_M, ShapeType.POLYGON_M -> readPolyLineParameters(channel, position, arena);
-            case ShapeType.MULTI_POINT_M -> readMultiPointParamter(channel, position, arena);
+            case ShapeType.POLY_LINE_M, ShapeType.POLYGON_M -> readPolyLineParameters(arena);
+            case ShapeType.MULTI_POINT_M -> readMultiPointParamter(arena);
 
-            case ShapeType.MULTI_PATCH -> readMultiPatchParameters(channel, position, arena);
+            case ShapeType.MULTI_PATCH -> readMultiPatchParameters(arena);
             default -> throw new IllegalArgumentException("unknown shape type");
         };
     }
@@ -276,9 +271,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
     // BBox d'enregistrement
     //==================================================================================================================
 
-    private static double[] readBbox(
-            final FileChannel channel,
-            final long position,
+    private double[] readBbox(
             final Arena arena,
             final int shapeType)
             throws IOException {
@@ -287,16 +280,16 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
             case ShapeType.POINT -> new double[0];
             case ShapeType.POLY_LINE,
                     ShapeType.POLYGON,
-                    ShapeType.MULTI_POINT -> readArray(channel, position, arena, 4);
+                    ShapeType.MULTI_POINT -> readArray(arena, 4);
             case ShapeType.POINT_Z -> new double[0];
             case ShapeType.POLY_LINE_Z,
                     ShapeType.POLYGON_Z,
-                    ShapeType.MULTI_POINT_Z -> readArray(channel, position, arena, 4);
+                    ShapeType.MULTI_POINT_Z -> readArray(arena, 4);
             case ShapeType.POINT_M -> new double[0];
             case ShapeType.POLY_LINE_M,
                     ShapeType.POLYGON_M,
-                    ShapeType.MULTI_POINT_M -> readArray(channel, position, arena, 4);
-            case ShapeType.MULTI_PATCH -> readArray(channel, position, arena, 4);
+                    ShapeType.MULTI_POINT_M -> readArray(arena, 4);
+            case ShapeType.MULTI_PATCH -> readArray(arena, 4);
             default -> throw new IllegalArgumentException("unknown shape type");
         };
     }
@@ -335,9 +328,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
      * @return
      * @throws IOException
      */
-    private static int[] readPolyLineParameters(
-            final FileChannel channel,
-            final long position,
+    private int[] readPolyLineParameters(
             final Arena arena)
             throws IOException {
 
@@ -366,6 +357,9 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
                 parameters,
                 2,
                 nbParts);
+        position += Integer.BYTES * 2;
+        position += Integer.BYTES * nbParts;
+        channel.position(position);
         return parameters;
     }
 
@@ -413,9 +407,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
      * @return
      * @throws IOException
      */
-    private static int[] readMultiPatchParameters(
-            final FileChannel channel,
-            final long position,
+    private int[] readMultiPatchParameters(
             final Arena arena) throws IOException {
 
         final MemorySegment headerSegment = channel.map(
@@ -423,6 +415,8 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
                 position,
                 Integer.BYTES * 2,
                 arena);
+
+        this.position += Integer.BYTES * 2;
 
         final int nbParts = headerSegment.get(ValueLayout.JAVA_INT_UNALIGNED, 0L);
         final int nbPoints = headerSegment.get(ValueLayout.JAVA_INT_UNALIGNED, Integer.BYTES);
@@ -437,6 +431,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
                 Integer.BYTES * nbParts * 2,
                 arena);
 
+        this.position += Integer.BYTES * nbParts * 2;
         System.arraycopy(
                 dataSegment.toArray(ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN)),
                 0,
@@ -484,9 +479,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
      * @return
      * @throws IOException
      */
-    private static int[] readMultiPointParamter(
-            final FileChannel channel,
-            final long position,
+    private int[] readMultiPointParamter(
             final Arena arena)
             throws IOException {
 
@@ -496,6 +489,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
                 Integer.BYTES,
                 arena);
 
+        this.position += Integer.BYTES;
         // on commence par lire le nombre de points
         return memorySegment.toArray(ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN));
     }
@@ -567,22 +561,21 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
      * <div class="fr">Lecture d'un tableau de doubles.</div>
      *
      * @param channel
-     * @param length <span class="fr">longueur du tableau à lire</span>
+     * @param l <span class="fr">longueur du tableau à lire</span>
      * @return
      * @throws IOException
      */
-    private static double[] readArray(
-            final FileChannel channel,
-            final long position,
+    private double[] readArray(
             final Arena arena,
-            final int length) throws IOException {
+            final int l) throws IOException {
 
 
         final MemorySegment memorySegment = channel.map(
                 FileChannel.MapMode.READ_ONLY,
                 position,
-                Double.BYTES * length,
+                Double.BYTES * l,
                 arena);
+        position += Double.BYTES * l;
 
         return memorySegment.toArray(ValueLayout.JAVA_DOUBLE_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN));
     }
