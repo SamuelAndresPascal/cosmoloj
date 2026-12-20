@@ -32,7 +32,8 @@ public class ShpHeaderReader {
             final MemorySegment memorySegment = channel.map(
                     FileChannel.MapMode.READ_ONLY,
                     0L,
-                    ShpHeader.HEADER_LAYOUT.byteSize(), arena);
+                    ShpHeader.HEADER_LAYOUT.byteSize(),
+                    arena);
 
             // 1- lecture du code
             //==========================================================================================================

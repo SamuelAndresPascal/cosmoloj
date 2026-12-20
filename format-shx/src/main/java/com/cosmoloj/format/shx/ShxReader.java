@@ -4,9 +4,9 @@ import com.cosmoloj.util.io.EntryStreamReader;
 import com.cosmoloj.format.shp.ShpHeader;
 import com.cosmoloj.format.shp.ShpHeaderReader;
 import java.io.IOException;
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandles;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.nio.channels.FileChannel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,18 +43,21 @@ public class ShxReader implements EntryStreamReader<ShxRecord> {
 
     @Override
     public ShxRecord readEntry() throws IOException {
-        final ByteBuffer buffer = ByteBuffer.allocate(Integer.BYTES * 2);
-        buffer.order(ByteOrder.BIG_ENDIAN);
-        buffer.clear();
-        channel.read(buffer);
-        buffer.flip();
 
-        final int offset = buffer.getInt();
-        final int contentLength = buffer.getInt();
-        LOG.debug("lecture de l'index (position {}) : {} (offset) ; {} (longueur)", position, offset, contentLength);
+        try (Arena arena = Arena.ofConfined()) {
 
-        position += Integer.BYTES * 2;
+            final MemorySegment memorySegment = channel.map(
+                    FileChannel.MapMode.READ_ONLY,
+                    position,
+                    ShxRecord.Layouts.ENTRY_LAYOUT.byteSize(),
+                    arena);
 
-        return new ShxRecord(offset, contentLength);
+            LOG.debug("reading index position {}", position);
+
+            position += ShxRecord.Layouts.ENTRY_LAYOUT.byteSize();
+            return new ShxRecord(
+                    (int) ShxRecord.VarHandles.OFFSET_VH.get(memorySegment, 0L),
+                    (int) ShxRecord.VarHandles.CONTENT_LENGTH_VH.get(memorySegment, 0L));
+        }
     }
 }
