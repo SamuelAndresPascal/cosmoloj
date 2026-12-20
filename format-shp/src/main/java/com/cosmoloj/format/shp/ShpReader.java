@@ -53,7 +53,8 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
     public static final class Layouts {
         public static final MemoryLayout RECORD_LAYOUT = MemoryLayout.structLayout(
             ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.BIG_ENDIAN).withName("number"),
-            ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.BIG_ENDIAN).withName("length")
+            ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.BIG_ENDIAN).withName("length"),
+            ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN).withName("shapeType")
         ).withName("record");
     }
 
@@ -64,12 +65,16 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
         public static final VarHandle LENGTH_VH = Layouts.RECORD_LAYOUT
                 .varHandle(MemoryLayout.PathElement.groupElement("length"))
                 .withInvokeExactBehavior();
+        public static final VarHandle SHAPE_TYPE_VH = Layouts.RECORD_LAYOUT
+                .varHandle(MemoryLayout.PathElement.groupElement("shapeType"))
+                .withInvokeExactBehavior();
     }
 
     @Override
     public R readEntry() throws IOException {
         final int recordNumber;
         final int recordLength;
+        final int shapeType;
 
         try (Arena arena = Arena.ofConfined()) {
 
@@ -83,20 +88,13 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
 
             recordNumber = (int) VarHandles.NUMBER_VH.get(memorySegment, 0L);
             recordLength = (int) VarHandles.LENGTH_VH.get(memorySegment, 0L);
+            shapeType = (int) VarHandles.SHAPE_TYPE_VH.get(memorySegment, 0L);
         }
 
-        LOG.debug("lecture de l'en-tête d'enregistrement : {} (numéro) ; {} (longueur)", recordNumber, recordLength);
+        LOG.debug("header record: {} (number); {} (length); {} (shape type)", recordNumber, recordLength, shapeType);
 
-        /*
-        on met à jour la position du prochain enregistrement avec la taille de l'en-tête de l'enregistrement
-        (2 simples = 2x4 = 8 ) plus la taille des données que l'on va lire, convertie de nombre de mots
-        16 bits à nombre de mots à 8 bits.
-        */
         position += Layouts.RECORD_LAYOUT.byteSize();
         channel.position(position);
-
-        // lecture du type de forme
-        final int shapeType = BinaryUtil.read(channel, Integer.BYTES, ByteOrder.LITTLE_ENDIAN).getInt();
 
         // lecture de la bbox
         final double[] bbox = readBbox(channel, shapeType);
@@ -125,7 +123,17 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
         final int[] partTypes = shapeType == ShapeType.MULTI_PATCH
                 ? Arrays.copyOfRange(parameters, ((parameters.length - 2) / 2) + 2, parameters.length) : new int[0];
 
+        /*
+        On met à jour la position du prochain enregistrement avec la taille des données lues, convertie de nombre de
+        mots 16 bits à nombre de mots à 8 bits.
+
+        La taille de l'enregistrement inclut la taille de l'emplacement du type de géométrie. Mais la position
+        du channel a déjà été incrémentée de cette taille de l'emplacement du type de géométrie. Il faut donc ajuster la
+        position en conséquence.
+        */
         position += recordLength * 2;
+        position -= Layouts.RECORD_LAYOUT.select(MemoryLayout.PathElement.groupElement("shapeType")).byteSize();
+
         // lecture de la géométrie et création de l'enregistrement
         return this.recordFactory.get(recordNumber, recordLength, shapeType, bbox, geometry, measureRange, measure,
                 zRange, z, partTypes);
