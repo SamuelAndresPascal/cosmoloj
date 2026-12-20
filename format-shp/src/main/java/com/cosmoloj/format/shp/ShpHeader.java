@@ -109,17 +109,17 @@ public record ShpHeader(
         ValueLayout.JAVA_INT.withOrder(ByteOrder.BIG_ENDIAN).withName("unused3"),
         ValueLayout.JAVA_INT.withOrder(ByteOrder.BIG_ENDIAN).withName("unused4"),
         ValueLayout.JAVA_INT.withOrder(ByteOrder.BIG_ENDIAN).withName("length"),
-        ValueLayout.JAVA_INT.withName("fileNumber"),
-        ValueLayout.JAVA_INT.withName("shape"),
+        ValueLayout.JAVA_INT.withOrder(ByteOrder.LITTLE_ENDIAN).withName("fileNumber"),
+        ValueLayout.JAVA_INT.withOrder(ByteOrder.LITTLE_ENDIAN).withName("shape"),
         //MemoryLayout.paddingLayout(Integer.BYTES),
-        ValueLayout.JAVA_DOUBLE_UNALIGNED.withName("xMin"),
-        ValueLayout.JAVA_DOUBLE_UNALIGNED.withName("yMin"),
-        ValueLayout.JAVA_DOUBLE_UNALIGNED.withName("xMax"),
-        ValueLayout.JAVA_DOUBLE_UNALIGNED.withName("yMax"),
-        ValueLayout.JAVA_DOUBLE_UNALIGNED.withName("zMin"),
-        ValueLayout.JAVA_DOUBLE_UNALIGNED.withName("zMax"),
-        ValueLayout.JAVA_DOUBLE_UNALIGNED.withName("mMin"),
-        ValueLayout.JAVA_DOUBLE_UNALIGNED.withName("mMax")
+        ValueLayout.JAVA_DOUBLE_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN).withName("xMin"),
+        ValueLayout.JAVA_DOUBLE_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN).withName("yMin"),
+        ValueLayout.JAVA_DOUBLE_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN).withName("xMax"),
+        ValueLayout.JAVA_DOUBLE_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN).withName("yMax"),
+        ValueLayout.JAVA_DOUBLE_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN).withName("zMin"),
+        ValueLayout.JAVA_DOUBLE_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN).withName("zMax"),
+        ValueLayout.JAVA_DOUBLE_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN).withName("mMin"),
+        ValueLayout.JAVA_DOUBLE_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN).withName("mMax")
     ).withName("header");
 
     public static final VarHandle CODE_VH = HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("code"))

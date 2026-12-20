@@ -3,7 +3,12 @@ package com.cosmoloj.format.shp;
 import com.cosmoloj.util.bin.BinaryUtil;
 import com.cosmoloj.util.io.EntryStreamReader;
 import java.io.IOException;
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemoryLayout;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.channels.FileChannel;
@@ -45,10 +50,41 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
         return position < length;
     }
 
+    public static final class Layouts {
+        public static final MemoryLayout RECORD_LAYOUT = MemoryLayout.structLayout(
+            ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.BIG_ENDIAN).withName("number"),
+            ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.BIG_ENDIAN).withName("length")
+        ).withName("record");
+    }
+
+    public static final class VarHandles {
+        public static final VarHandle NUMBER_VH = Layouts.RECORD_LAYOUT
+                .varHandle(MemoryLayout.PathElement.groupElement("number"))
+                .withInvokeExactBehavior();
+        public static final VarHandle LENGTH_VH = Layouts.RECORD_LAYOUT
+                .varHandle(MemoryLayout.PathElement.groupElement("length"))
+                .withInvokeExactBehavior();
+    }
+
     @Override
     public R readEntry() throws IOException {
-        final int recordNumber = readRecordHeaderField(channel);
-        final int recordLength = readRecordHeaderField(channel);
+        final int recordNumber;
+        final int recordLength;
+
+        try (Arena arena = Arena.ofConfined()) {
+
+            final MemorySegment memorySegment = channel.map(
+                    FileChannel.MapMode.READ_ONLY,
+                    position,
+                    Layouts.RECORD_LAYOUT.byteSize(),
+                    arena);
+
+            LOG.debug("reading index position {}", position);
+
+            recordNumber = (int) VarHandles.NUMBER_VH.get(memorySegment, 0L);
+            recordLength = (int) VarHandles.LENGTH_VH.get(memorySegment, 0L);
+        }
+
         LOG.debug("lecture de l'en-tête d'enregistrement : {} (numéro) ; {} (longueur)", recordNumber, recordLength);
 
         /*
@@ -56,7 +92,8 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
         (2 simples = 2x4 = 8 ) plus la taille des données que l'on va lire, convertie de nombre de mots
         16 bits à nombre de mots à 8 bits.
         */
-        position += (Integer.BYTES + recordLength) * 2;
+        position += Layouts.RECORD_LAYOUT.byteSize();
+        channel.position(position);
 
         // lecture du type de forme
         final int shapeType = BinaryUtil.read(channel, Integer.BYTES, ByteOrder.LITTLE_ENDIAN).getInt();
@@ -88,18 +125,10 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
         final int[] partTypes = shapeType == ShapeType.MULTI_PATCH
                 ? Arrays.copyOfRange(parameters, ((parameters.length - 2) / 2) + 2, parameters.length) : new int[0];
 
+        position += recordLength * 2;
         // lecture de la géométrie et création de l'enregistrement
         return this.recordFactory.get(recordNumber, recordLength, shapeType, bbox, geometry, measureRange, measure,
                 zRange, z, partTypes);
-    }
-
-    //==================================================================================================================
-    // En-tête d'enregistrement
-    //==================================================================================================================
-
-    private static int readRecordHeaderField(final ReadableByteChannel channel) throws IOException {
-
-        return BinaryUtil.read(channel, Integer.BYTES, ByteOrder.BIG_ENDIAN).getInt();
     }
 
     //==================================================================================================================
