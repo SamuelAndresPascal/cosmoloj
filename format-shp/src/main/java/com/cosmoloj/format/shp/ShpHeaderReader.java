@@ -33,18 +33,18 @@ public class ShpHeaderReader {
             final MemorySegment memorySegment = channel.map(
                     FileChannel.MapMode.READ_ONLY,
                     INITIAL_POSITION,
-                    ShpHeader.HEADER_LAYOUT.byteSize(),
+                    ShpHeader.Layouts.HEADER_LAYOUT.byteSize(),
                     arena);
 
             // 1- lecture du code
             //==========================================================================================================
-            if ((int) ShpHeader.CODE_VH.get(memorySegment, 0L) != ShpHeader.MAGIC_CODE) {
+            if ((int) ShpHeader.VarHandles.CODE_VH.get(memorySegment, 0L) != ShpHeader.MAGIC_CODE) {
                 throw new IllegalStateException("file code must be " + ShpHeader.MAGIC_CODE);
             }
 
             // 2- viennent ensuite 5 entiers inutilisés (valeur 0)
             //==========================================================================================================
-            for (final VarHandle vh : ShpHeader.UNUSED_VH) {
+            for (final VarHandle vh : ShpHeader.VarHandles.UNUSED_VH) {
                 if (((int) vh.get(memorySegment, 0L)) != 0) {
                     throw new IllegalStateException("bytes from 5 to 20 must not be used");
                 }
@@ -52,7 +52,7 @@ public class ShpHeaderReader {
 
             // 3- taille du fichier (en nombre de mots de 16 bits)
             //==========================================================================================================
-            final int length = (int) ShpHeader.LENGTH_VH.get(memorySegment, 0L);
+            final int length = (int) ShpHeader.VarHandles.HEADER_LENGTH_VH.get(memorySegment, 0L);
             if (length * 2 != channel.size()) {
                 LOG.debug("read file size {} (16-bits) does not match channel's one {} (8-bits)",
                         length, channel.size());
@@ -61,20 +61,20 @@ public class ShpHeaderReader {
             // 4- version
             //==========================================================================================================
 
-            if ((int) ShpHeader.FILE_VERSION_VH.get(memorySegment, 0L) != ShpHeader.FILE_VERSION) {
+            if ((int) ShpHeader.VarHandles.FILE_VERSION_VH.get(memorySegment, 0L) != ShpHeader.FILE_VERSION) {
                 throw new IllegalStateException("file version must be 1000");
             }
 
             return new ShpHeader(length,
-                    (int) ShpHeader.SHAPE_VH.get(memorySegment, 0L),
-                    (double) ShpHeader.X_MIN_VH.get(memorySegment, 0L),
-                    (double) ShpHeader.Y_MIN_VH.get(memorySegment, 0L),
-                    (double) ShpHeader.X_MAX_VH.get(memorySegment, 0L),
-                    (double) ShpHeader.Y_MAX_VH.get(memorySegment, 0L),
-                    (double) ShpHeader.Z_MIN_VH.get(memorySegment, 0L),
-                    (double) ShpHeader.Z_MAX_VH.get(memorySegment, 0L),
-                    (double) ShpHeader.M_MIN_VH.get(memorySegment, 0L),
-                    (double) ShpHeader.M_MAX_VH.get(memorySegment, 0L));
+                    (int) ShpHeader.VarHandles.SHAPE_VH.get(memorySegment, 0L),
+                    (double) ShpHeader.VarHandles.X_MIN_VH.get(memorySegment, 0L),
+                    (double) ShpHeader.VarHandles.Y_MIN_VH.get(memorySegment, 0L),
+                    (double) ShpHeader.VarHandles.X_MAX_VH.get(memorySegment, 0L),
+                    (double) ShpHeader.VarHandles.Y_MAX_VH.get(memorySegment, 0L),
+                    (double) ShpHeader.VarHandles.Z_MIN_VH.get(memorySegment, 0L),
+                    (double) ShpHeader.VarHandles.Z_MAX_VH.get(memorySegment, 0L),
+                    (double) ShpHeader.VarHandles.M_MIN_VH.get(memorySegment, 0L),
+                    (double) ShpHeader.VarHandles.M_MAX_VH.get(memorySegment, 0L));
         }
     }
 }

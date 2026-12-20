@@ -26,7 +26,7 @@ public class ShpWriter implements EntryStreamWriter<ShpRecord<?>> {
         this.channel = channel;
         this.header = header;
         new ShpHeaderWriter(channel).write(header);
-        position = ShpHeader.HEADER_LAYOUT.byteSize();
+        position = ShpHeader.Layouts.HEADER_LAYOUT.byteSize();
     }
 
     @Override

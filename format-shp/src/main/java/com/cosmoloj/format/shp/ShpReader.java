@@ -3,11 +3,9 @@ package com.cosmoloj.format.shp;
 import com.cosmoloj.util.io.EntryStreamReader;
 import java.io.IOException;
 import java.lang.foreign.Arena;
-import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandles;
-import java.lang.invoke.VarHandle;
 import java.nio.ByteOrder;
 import java.nio.channels.FileChannel;
 import java.util.Arrays;
@@ -32,7 +30,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
         this.channel = channel;
         this.header = new ShpHeaderReader(channel).read();
         this.recordFactory = factory;
-        this.position = ShpHeader.HEADER_LAYOUT.byteSize();
+        this.position = ShpHeader.Layouts.HEADER_LAYOUT.byteSize();
     }
 
     public ShpHeader getHeader() {
@@ -42,26 +40,6 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
     @Override
     public boolean hasNext() {
         return position < this.header.length() * 2;
-    }
-
-    public static final class Layouts {
-        public static final MemoryLayout RECORD_LAYOUT = MemoryLayout.structLayout(
-            ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.BIG_ENDIAN).withName("number"),
-            ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.BIG_ENDIAN).withName("length"),
-            ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN).withName("shapeType")
-        ).withName("record");
-    }
-
-    public static final class VarHandles {
-        public static final VarHandle NUMBER_VH = Layouts.RECORD_LAYOUT
-                .varHandle(MemoryLayout.PathElement.groupElement("number"))
-                .withInvokeExactBehavior();
-        public static final VarHandle LENGTH_VH = Layouts.RECORD_LAYOUT
-                .varHandle(MemoryLayout.PathElement.groupElement("length"))
-                .withInvokeExactBehavior();
-        public static final VarHandle SHAPE_TYPE_VH = Layouts.RECORD_LAYOUT
-                .varHandle(MemoryLayout.PathElement.groupElement("shapeType"))
-                .withInvokeExactBehavior();
     }
 
     @Override
@@ -75,18 +53,18 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
             final MemorySegment memorySegment = channel.map(
                     FileChannel.MapMode.READ_ONLY,
                     position,
-                    Layouts.RECORD_LAYOUT.byteSize(),
+                    ShpHeader.Layouts.RECORD_LAYOUT.byteSize(),
                     arena);
 
             LOG.debug("reading index position {}", position);
 
-            recordNumber = (int) VarHandles.NUMBER_VH.get(memorySegment, 0L);
-            recordLength = (int) VarHandles.LENGTH_VH.get(memorySegment, 0L);
-            shapeType = (int) VarHandles.SHAPE_TYPE_VH.get(memorySegment, 0L);
+            recordNumber = (int) ShpHeader.VarHandles.NUMBER_VH.get(memorySegment, 0L);
+            recordLength = (int) ShpHeader.VarHandles.RECORD_LENGTH_VH.get(memorySegment, 0L);
+            shapeType = (int) ShpHeader.VarHandles.SHAPE_TYPE_VH.get(memorySegment, 0L);
 
         LOG.debug("header record: {} (number); {} (length); {} (shape type)", recordNumber, recordLength, shapeType);
 
-        position += Layouts.RECORD_LAYOUT.byteSize();
+        position += ShpHeader.Layouts.RECORD_LAYOUT.byteSize();
 
         // lecture de la bbox
         final double[] bbox = readBbox(arena, shapeType);

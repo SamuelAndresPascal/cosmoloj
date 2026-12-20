@@ -28,7 +28,7 @@ public class ShxReader implements EntryStreamReader<ShxRecord> {
         this.channel = channel;
         this.header = new ShpHeaderReader(channel).read();
         this.length = header.length() * 2;
-        this.position = ShpHeader.HEADER_LAYOUT.byteSize();
+        this.position = ShpHeader.Layouts.HEADER_LAYOUT.byteSize();
         this.channel.position(position);
     }
 
