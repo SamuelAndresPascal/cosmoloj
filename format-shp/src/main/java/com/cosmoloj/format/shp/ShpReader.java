@@ -99,26 +99,25 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
         final double[] bbox = readBbox(arena, shapeType);
 
         final int[] parameters = recomputeNbPoints(arena, shapeType);
-        channel.position(position);
-
+        final long p = position;
         final Object geometry = switch (shapeType) {
             case ShapeType.NULL_SHAPE -> null;
-            case ShapeType.POINT, ShapeType.POINT_M, ShapeType.POINT_Z -> readPoint(channel);
-            case ShapeType.POLY_LINE, ShapeType.POLY_LINE_M, ShapeType.POLY_LINE_Z -> readPolyLine(channel, parameters);
-            case ShapeType.POLYGON, ShapeType.POLYGON_M, ShapeType.POLYGON_Z -> readPolygon(channel, parameters);
+            case ShapeType.POINT, ShapeType.POINT_M, ShapeType.POINT_Z -> readPoint(arena);
+            case ShapeType.POLY_LINE, ShapeType.POLY_LINE_M, ShapeType.POLY_LINE_Z -> readPolyLine(arena, parameters);
+            case ShapeType.POLYGON, ShapeType.POLYGON_M, ShapeType.POLYGON_Z -> readPolygon(arena, parameters);
             case ShapeType.MULTI_POINT, ShapeType.MULTI_POINT_M, ShapeType.MULTI_POINT_Z ->
-                readMultiPoint(channel, parameters[0]);
-            case ShapeType.MULTI_PATCH -> readMultiPatch(channel, parameters);
+                readMultiPoint(arena, parameters[0]);
+            case ShapeType.MULTI_PATCH -> readMultiPatch(arena, parameters);
             default -> throw new IllegalArgumentException("unknown shape type");
         };
 
-        final double[] zRange = shapeType >= ShapeType.POINT_Z ? readZRange(channel, shapeType) : new double[0];
-        final double[] z = shapeType >= ShapeType.POINT_Z ? readZ(channel, shapeType, parameters[1]) : new double[0];
+        final double[] zRange = shapeType >= ShapeType.POINT_Z ? readZRange(arena, shapeType) : new double[0];
+        final double[] z = shapeType >= ShapeType.POINT_Z ? readZ(arena, shapeType, parameters[1]) : new double[0];
 
         final double[] measureRange = shapeType >= ShapeType.POINT_M
-                ? readMeasureRange(channel, shapeType) : new double[0];
+                ? readMeasureRange(arena, shapeType) : new double[0];
         final double[] measure = shapeType >= ShapeType.POINT_M
-                ? readMeasure(channel, shapeType, parameters[1]) : new double[0];
+                ? readMeasure(arena, shapeType, parameters[1]) : new double[0];
 
         final int[] partTypes = shapeType == ShapeType.MULTI_PATCH
                 ? Arrays.copyOfRange(parameters, ((parameters.length - 2) / 2) + 2, parameters.length) : new int[0];
@@ -131,10 +130,12 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
         du channel a déjà été incrémentée de cette taille de l'emplacement du type de géométrie. Il faut donc ajuster la
         position en conséquence.
         */
-        position += recordLength * 2;
-        position -= Layouts.RECORD_LAYOUT.select(MemoryLayout.PathElement.groupElement("shapeType")).byteSize();
-        position -= bbox.length * Double.BYTES;
-        position -= parameters.length * Integer.BYTES;
+        final long diff = recordLength * 2
+                - Layouts.RECORD_LAYOUT.select(MemoryLayout.PathElement.groupElement("shapeType")).byteSize()
+                - bbox.length * Double.BYTES
+                - parameters.length * Integer.BYTES
+                + p;
+        position = diff;
 
         // lecture de la géométrie et création de l'enregistrement
         return this.recordFactory.get(recordNumber, recordLength, shapeType, bbox, geometry, measureRange, measure,
@@ -172,7 +173,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
     // intervalle des valeurs de mesure
     //==================================================================================================================
 
-    private static double[] readMeasureRange(final ReadableByteChannel channel, final int shapeType)
+    private double[] readMeasureRange(final Arena arena, final int shapeType)
             throws IOException {
         return switch (shapeType) {
             case ShapeType.NULL_SHAPE,
@@ -183,12 +184,12 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
                     ShapeType.POINT_Z -> new double[0];
             case ShapeType.POLY_LINE_Z,
                     ShapeType.POLYGON_Z,
-                    ShapeType.MULTI_POINT_Z -> readArray(channel, 2);
+                    ShapeType.MULTI_POINT_Z -> readArray(arena, 2);
             case ShapeType.POINT_M -> new double[0];
             case ShapeType.POLY_LINE_M,
                     ShapeType.POLYGON_M,
                     ShapeType.MULTI_POINT_M,
-                    ShapeType.MULTI_PATCH -> readArray(channel, 2);
+                    ShapeType.MULTI_PATCH -> readArray(arena, 2);
             default -> throw new IllegalArgumentException("unknown shape type");
         };
     }
@@ -197,7 +198,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
     // valeurs de mesure
     //==================================================================================================================
 
-    private static double[] readMeasure(final ReadableByteChannel channel, final int shapeType, final int nbPoints)
+    private double[] readMeasure(final Arena arena, final int shapeType, final int nbPoints)
             throws IOException {
         return switch (shapeType) {
             case ShapeType.NULL_SHAPE,
@@ -208,12 +209,12 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
                     ShapeType.POINT_Z -> new double[0];
             case ShapeType.POLY_LINE_Z,
                     ShapeType.POLYGON_Z,
-                    ShapeType.MULTI_POINT_Z -> readArray(channel, nbPoints);
+                    ShapeType.MULTI_POINT_Z -> readArray(arena, nbPoints);
             case ShapeType.POINT_M -> new double[0];
             case ShapeType.POLY_LINE_M,
                     ShapeType.POLYGON_M,
                     ShapeType.MULTI_POINT_M,
-                    ShapeType.MULTI_PATCH -> readArray(channel, nbPoints);
+                    ShapeType.MULTI_PATCH -> readArray(arena, nbPoints);
             default -> throw new IllegalArgumentException("unknown shape type");
         };
     }
@@ -222,7 +223,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
     // intervalle des valeurs de la composante en Z
     //==================================================================================================================
 
-    private static double[] readZRange(final ReadableByteChannel channel, final int shapeType) throws IOException {
+    private double[] readZRange(final Arena arena, final int shapeType) throws IOException {
         return switch (shapeType) {
             case ShapeType.NULL_SHAPE,
                     ShapeType.POINT,
@@ -232,12 +233,12 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
                     ShapeType.POINT_Z -> new double[0];
             case ShapeType.POLY_LINE_Z,
                     ShapeType.POLYGON_Z,
-                    ShapeType.MULTI_POINT_Z -> readArray(channel, 2);
+                    ShapeType.MULTI_POINT_Z -> readArray(arena, 2);
             case ShapeType.POINT_M,
                     ShapeType.POLY_LINE_M,
                     ShapeType.POLYGON_M,
                     ShapeType.MULTI_POINT_M -> new double[0];
-            case ShapeType.MULTI_PATCH -> readArray(channel, 2);
+            case ShapeType.MULTI_PATCH -> readArray(arena, 2);
             default -> throw new IllegalArgumentException("unknown shape type");
         };
     }
@@ -246,7 +247,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
     // valeurs de la composante en z
     //==================================================================================================================
 
-    private static double[] readZ(final ReadableByteChannel channel, final int shapeType, final int nbPoints)
+    private double[] readZ(final Arena arena, final int shapeType, final int nbPoints)
             throws IOException {
         return switch (shapeType) {
             case ShapeType.NULL_SHAPE,
@@ -257,12 +258,12 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
                     ShapeType.POINT_Z -> new double[0];
             case ShapeType.POLY_LINE_Z,
                     ShapeType.POLYGON_Z,
-                    ShapeType.MULTI_POINT_Z -> readArray(channel, nbPoints);
+                    ShapeType.MULTI_POINT_Z -> readArray(arena, nbPoints);
             case ShapeType.POINT_M,
                     ShapeType.POLY_LINE_M,
                     ShapeType.POLYGON_M,
                     ShapeType.MULTI_POINT_M -> new double[0];
-            case ShapeType.MULTI_PATCH -> readArray(channel, nbPoints);
+            case ShapeType.MULTI_PATCH -> readArray(arena, nbPoints);
             default -> throw new IllegalArgumentException("unknown shape type");
         };
     }
@@ -310,9 +311,9 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
      * polygone 2) les points de chaque anneau 3) les coordonnées x et y de chaque point</span>
      * @throws IOException
      */
-    private static double[][][] readPolygon(final ReadableByteChannel channel, final int[] parameters)
+    private double[][][] readPolygon(final Arena arena, final int[] parameters)
             throws IOException {
-        return readPolyLine(channel, parameters);
+        return readPolyLine(arena, parameters);
     }
 
     /**
@@ -372,7 +373,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
      * polyligne 2) les points de chaque ligne 3) les coordonnées x et y de chaque point</span>
      * @throws IOException
      */
-    private static double[][][] readPolyLine(final ReadableByteChannel channel, final int[] parameters)
+    private double[][][] readPolyLine(final Arena arena, final int[] parameters)
             throws IOException {
 
         final int nbParts = parameters[0];
@@ -384,12 +385,12 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
 
             // le nombre de point de la ligne est donné par l'index du premier point de la ligne suivante
             // dont on retranche l'index du premier point de la ligne courante
-            result[i] = readPoints(channel, parameters[2 + i + 1] - parameters[2 + i]);
+            result[i] = readPoints(arena, parameters[2 + i + 1] - parameters[2 + i]);
         }
 
         // le nombre de point de la dernière ligne doit être calculé à l'aide du nombre de points dont on retranche
         // l'index du premier point de la dernière ligne.
-        result[result.length - 1] = readPoints(channel, nbPoints - parameters[2 + nbParts - 1]);
+        result[result.length - 1] = readPoints(arena, nbPoints - parameters[2 + nbParts - 1]);
         return result;
     }
 
@@ -450,7 +451,7 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
      * multipatch 2) les points de chaque partie 3) les coordonnées x et y de chaque point</span>
      * @throws IOException
      */
-    private static double[][][] readMultiPatch(final ReadableByteChannel channel, final int[] parameters)
+    private double[][][] readMultiPatch(final Arena arena, final int[] parameters)
             throws IOException {
 
         final int nbParts = parameters[0];
@@ -463,12 +464,12 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
 
             // le nombre de point de la ligne est donné par l'index du premier point de la ligne suivante
             // dont on retranche l'index du premier point de la ligne courante
-            result[i] = readPoints(channel, parameters[i + 1] - parameters[i]);
+            result[i] = readPoints(arena, parameters[i + 1] - parameters[i]);
         }
 
         // le nombre de point de la dernière ligne doit être calculé à l'aide du nombre de points dont on retranche
         // l'index du premier point de la dernière ligne.
-        result[result.length - 1] = readPoints(channel, nbPoints - parameters[2 + nbParts - 1]);
+        result[result.length - 1] = readPoints(arena, nbPoints - parameters[2 + nbParts - 1]);
         return result;
     }
 
@@ -503,8 +504,8 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
      * 1) les points du multipoint 2) les coordonnées x et y de chaque point</span>
      * @throws IOException
      */
-    private static double[][] readMultiPoint(final ReadableByteChannel channel, final int nbPoints) throws IOException {
-        return readPoints(channel, nbPoints);
+    private double[][] readMultiPoint(final Arena arena, final int nbPoints) throws IOException {
+        return readPoints(arena, nbPoints);
     }
 
     /**
@@ -517,11 +518,11 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
      * est le nombre de points de la série et le second la dimension des points</span>
      * @throws IOException
      */
-    private static double[][] readPoints(final ReadableByteChannel channel, final int nbPoints) throws IOException {
+    private double[][] readPoints(final Arena arena, final int nbPoints) throws IOException {
 
         final double[][] result = new double[nbPoints][];
         for (int i = 0; i < nbPoints; i++) {
-            result[i] = readArray(channel, 2);
+            result[i] = readArray(arena, 2);
         }
         return result;
     }
@@ -533,8 +534,8 @@ public class ShpReader<R extends ShpRecord<?>> implements EntryStreamReader<R> {
      * @return <span class="fr">tableau d'une dimension de longueur 2 contenant les coordonnées x et y du point</span>
      * @throws IOException
      */
-    private static double[] readPoint(final ReadableByteChannel channel) throws IOException {
-        return readArray(channel, 2);
+    private double[] readPoint(final Arena arena) throws IOException {
+        return readArray(arena, 2);
     }
 
     /**
